@@ -18,4 +18,12 @@ public class Job {
             case SUCCEEDED, CANCELLED -> false;
         };
     }
+
+    // change the status, but only if the move is allowed
+    public void moveTo(JobStatus next) {
+        if (!canMoveTo(next)) {
+            throw new IllegalStateException("Cannot move from " + status + " to " + next);
+        }
+        status = next;
+    }
 }

@@ -17,4 +17,19 @@ class JobTest {
         Job job = new Job();
         assertFalse(job.canMoveTo(JobStatus.SUCCEEDED));
     }
+        @Test
+    void moveToChangesTheStatus() {
+        Job job = new Job();
+        job.moveTo(JobStatus.RUNNING);
+        org.junit.jupiter.api.Assertions.assertEquals(JobStatus.RUNNING, job.getStatus());
+    }
+
+    @Test
+    void moveToRejectsAnInvalidMove() {
+        Job job = new Job();
+        org.junit.jupiter.api.Assertions.assertThrows(
+                IllegalStateException.class,
+                () -> job.moveTo(JobStatus.SUCCEEDED));
+        org.junit.jupiter.api.Assertions.assertEquals(JobStatus.PENDING, job.getStatus());
+    }
 }
