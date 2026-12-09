@@ -23,4 +23,18 @@ public class JobClaimService {
         });
         return next;
     }
+
+    @Transactional
+    public void markSucceeded(Long jobId) {
+        Job job = repository.findById(jobId).orElseThrow();
+        job.moveTo(JobStatus.SUCCEEDED);
+        repository.save(job);
+    }
+
+    @Transactional
+    public void markFailed(Long jobId) {
+        Job job = repository.findById(jobId).orElseThrow();
+        job.moveTo(JobStatus.FAILED);
+        repository.save(job);
+    }
 }
