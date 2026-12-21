@@ -74,5 +74,4 @@ class JobClaimConcurrencyTest {
         Set<Long> distinct = claimedIds.stream().collect(Collectors.toSet());
         assertEquals(jobCount, claimedIds.size(), "every job should be claimed once");
         assertEquals(jobCount, distinct.size(), "no job should be claimed twice");
-    }
-}
+    
