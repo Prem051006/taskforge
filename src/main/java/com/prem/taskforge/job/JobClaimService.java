@@ -32,9 +32,10 @@ public class JobClaimService {
     }
 
     @Transactional
-    public void markFailed(Long jobId) {
+    public boolean markFailed(Long jobId) {
         Job job = repository.findById(jobId).orElseThrow();
-        job.moveTo(JobStatus.FAILED);
+        boolean willRetry = job.recordFailure();
         repository.save(job);
+        return willRetry;
     }
 }

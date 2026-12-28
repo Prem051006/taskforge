@@ -9,6 +9,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -19,8 +20,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.TestPropertySource;
 
-@SpringBootTest
 @TestPropertySource(properties = "taskforge.worker.enabled=false")
+@SpringBootTest
 class JobClaimConcurrencyTest {
 
     @Autowired
@@ -48,7 +49,7 @@ class JobClaimConcurrencyTest {
         Queue<Long> claimedIds = new ConcurrentLinkedQueue<>();
         CountDownLatch startSignal = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(workerCount);
-        List<java.util.concurrent.Future<?>> futures = new ArrayList<>();
+        List<Future<?>> futures = new ArrayList<>();
 
         for (int w = 0; w < workerCount; w++) {
             String workerId = "worker-" + w;
@@ -66,7 +67,7 @@ class JobClaimConcurrencyTest {
         }
 
         startSignal.countDown(); // all workers start at the same moment
-        for (java.util.concurrent.Future<?> f : futures) {
+        for (Future<?> f : futures) {
             f.get(60, TimeUnit.SECONDS);
         }
         pool.shutdown();
@@ -74,4 +75,5 @@ class JobClaimConcurrencyTest {
         Set<Long> distinct = claimedIds.stream().collect(Collectors.toSet());
         assertEquals(jobCount, claimedIds.size(), "every job should be claimed once");
         assertEquals(jobCount, distinct.size(), "no job should be claimed twice");
-    
+    }
+}

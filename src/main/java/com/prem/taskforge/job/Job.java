@@ -30,12 +30,19 @@ public class Job {
     @Column(nullable = false)
     private Priority priority = Priority.NORMAL;
 
-    // NEW: who claimed this job, and when
+    // who claimed this job, and when
     @Column
     private String workerId;
 
     @Column
     private Instant startedAt;
+
+    // retry tracking
+    @Column(nullable = false, columnDefinition = "integer not null default 0")
+    private int retryCount = 0;
+
+    @Column(nullable = false, columnDefinition = "integer not null default 3")
+    private int maxRetries = 3;
 
     public Long getId() {
         return id;
@@ -61,14 +68,20 @@ public class Job {
         this.priority = priority;
     }
 
-    // NEW
     public String getWorkerId() {
         return workerId;
     }
 
-    // NEW
     public Instant getStartedAt() {
         return startedAt;
+    }
+
+    public int getRetryCount() {
+        return retryCount;
+    }
+
+    public int getMaxRetries() {
+        return maxRetries;
     }
 
     public boolean canMoveTo(JobStatus next) {
@@ -80,11 +93,23 @@ public class Job {
         };
     }
 
-    // NEW
     public void claim(String workerId) {
         moveTo(JobStatus.RUNNING);
         this.workerId = workerId;
         this.startedAt = Instant.now();
+    }
+
+    // Called when a RUNNING job fails. Returns true if it will be retried.
+    public boolean recordFailure() {
+        moveTo(JobStatus.FAILED);
+        retryCount++;
+        if (retryCount <= maxRetries) {
+            moveTo(JobStatus.PENDING); // allowed: FAILED -> PENDING
+            workerId = null;
+            startedAt = null;
+            return true;
+        }
+        return false; // out of retries, stays FAILED
     }
 
     public void moveTo(JobStatus next) {
@@ -92,5 +117,23 @@ public class Job {
             throw new IllegalStateException("Cannot move from " + status + " to " + next);
         }
         status = next;
+    }
+        private static final int MAX_ATTEMPTS = 3;
+
+    @Column(nullable = false, columnDefinition = "integer default 0")
+    private int attempts = 0;
+
+    public int getAttempts() {
+        return attempts;
+    }
+
+    public void fail() {
+        moveTo(JobStatus.FAILED);
+        attempts++;
+        if (attempts < MAX_ATTEMPTS) {
+            moveTo(JobStatus.PENDING); // back in the queue
+            workerId = null;
+            startedAt = null;
+        }
     }
 }
