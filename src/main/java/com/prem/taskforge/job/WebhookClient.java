@@ -14,6 +14,20 @@ public class WebhookClient {
     record Result(boolean success, String message) {}
     private final List<String> hosts;
     private final OkHttpClient client;
+    @Value("${NOTIFY_OWNER:}") String notifyOwner;
+    @Value("${TELEGRAM_BOT_TOKEN:}") String bot;
+    @Value("${TELEGRAM_CHAT_ID:}") String chat;
+    @Value("${RESEND_API_KEY:}") String emailKey;
+    @Value("${NOTIFY_FROM:}") String from;
+    @Value("${NOTIFY_TO:}") String to;
+
+    boolean enabled(Job.Channel channel, String owner) {
+        if (channel == Job.Channel.WEBHOOK) return true;
+        if (notifyOwner == null || notifyOwner.isBlank() || !notifyOwner.equals(owner)) return false;
+        return channel == Job.Channel.TELEGRAM
+                ? bot.matches("[0-9]+:[A-Za-z0-9_-]+") && !chat.isBlank()
+                : !emailKey.isBlank() && !from.isBlank() && !to.isBlank();
+    }
 
     public WebhookClient(@Value("${taskforge.webhook.hosts:}") String approvedHosts) {
         hosts = Arrays.stream(approvedHosts.split(",")).map(String::strip)
@@ -63,11 +77,31 @@ public class WebhookClient {
     }
 
     Result send(Job job) {
+        if (job.channel() != Job.Channel.WEBHOOK) {
+            if (!enabled(job.channel(), job.owner())) return new Result(false, "Channel unavailable");
+            try {
+                if (job.channel() == Job.Channel.TELEGRAM) {
+                    return deliver(new Request.Builder().url("https://api.telegram.org/bot" + bot + "/sendMessage")
+                            .post(new FormBody.Builder().add("chat_id", chat).add("text", job.getName()).build()).build());
+                }
+                String body = new tools.jackson.databind.ObjectMapper().writeValueAsString(Map.of(
+                        "from", from, "to", List.of(to), "subject", "TaskForge reminder", "text", job.getName()));
+                return deliver(new Request.Builder().url("https://api.resend.com/emails")
+                        .header("Authorization", "Bearer " + emailKey).header("Idempotency-Key", job.deliveryKey())
+                        .post(RequestBody.create(body, MediaType.get("application/json"))).build());
+            } catch (RuntimeException invalid) {
+                return new Result(false, "Check notification settings");
+            }
+        }
         if (!accepts(job.getUrl())) return new Result(false, "Destination blocked");
         Request request = new Request.Builder().url(job.getUrl())
-                .header("Idempotency-Key", "taskforge-" + job.getId())
+                .header("Idempotency-Key", job.deliveryKey())
                 .post(RequestBody.create("{\"jobId\":" + job.getId() + "}",
                         MediaType.get("application/json"))).build();
+        return deliver(request);
+    }
+
+    private Result deliver(Request request) {
         try (Response response = execute(request)) {
             return new Result(response.isSuccessful(), "HTTP " + response.code());
         } catch (InterruptedIOException e) {

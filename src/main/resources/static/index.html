@@ -39,13 +39,21 @@
 <div class="scroll"><table><thead><tr><th>Job name</th><th>Status</th><th>Priority</th><th>Scheduled for</th><th>Last result</th><th>Failures</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table></div>
 <footer id="summary"></footer></article>
 </main>
+<dialog id="historyPanel" aria-labelledby="runTitle">
+<div class="tools"><h2 id="runTitle">Run history</h2><button id="hideRuns" aria-label="Close history">✕</button></div>
+<p id="rate"></p><div id="entries"></div>
+</dialog>
 <dialog id="editor" aria-labelledby="heading">
 <form id="form"><div class="tools"><h2 id="heading">New job</h2><button type="button" id="close" aria-label="Close">✕</button></div>
 <p id="hint"></p>
 <label>Job name<input id="name" required maxlength="255" placeholder="Daily sales report"></label>
-<label>Webhook URL (optional)<input id="url" type="url" maxlength="2048" placeholder="https://approved-host/events"></label>
+<div class="pair">
+<label>Delivery<select id="channel"><option value="WEBHOOK">Webhook / test</option></select></label>
+<label>Repeat<select id="cadence"><option value="ONCE">Once</option><option value="DAILY">Daily</option><option value="WEEKLY">Weekly</option><option value="MONTHLY">Monthly</option></select></label>
+</div>
+<label id="destination">Webhook URL (optional)<input id="url" type="url" maxlength="2048" placeholder="https://approved-host/events"></label>
 <label>Run at (local time)<input id="runAt" type="datetime-local"></label>
-<p>Leave blank to run immediately.</p>
+<p>Leave blank to start now. Repeats follow UTC. Missed intervals run once on wake.</p>
 <div class="pair"><label>Priority<select id="priority"><option>NORMAL</option><option>HIGH</option><option>LOW</option></select></label>
 <label>Depends on job ID<input id="dependsOnId" type="number" min="1" placeholder="Optional"></label></div>
 <p id="error" role="alert"></p><button class="primary" id="save">Create job</button></form>

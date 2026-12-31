@@ -31,7 +31,7 @@ public class JobClaimService {
     public void markSucceeded(Long jobId, String workerId) {
         Job job = repository.findByIdForUpdate(jobId).orElseThrow();
         if (ownedBy(job, workerId)) {
-            job.moveTo(JobStatus.SUCCEEDED);
+            job.complete(Instant.now());
         }
     }
 
@@ -49,6 +49,7 @@ public class JobClaimService {
         List<Job> stuck = repository.findStuck(Instant.now().minus(timeout));
         stuck.forEach(job -> {
             job.recordResult("Worker timed out");
+            repository.recordRun(job.getId(), false, "Worker timed out");
             job.fail();
         });
         return stuck.size();
@@ -59,7 +60,8 @@ public class JobClaimService {
         Job job = repository.findByIdForUpdate(id).orElseThrow();
         if (!ownedBy(job, workerId)) return;
         job.recordResult(result.message());
-        if (result.success()) job.moveTo(JobStatus.SUCCEEDED);
+        repository.recordRun(id, result.success(), result.message());
+        if (result.success()) job.complete(Instant.now());
         else job.fail();
     }
 

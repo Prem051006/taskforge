@@ -32,10 +32,23 @@ public class JobController {
         this.repository = repository;
     }
 
-    record CreateJobRequest(String name, Priority priority, Long dependsOnId, Instant runAt, String url) {}
+    record CreateJobRequest(String name, Priority priority, Long dependsOnId, Instant runAt, String url,
+                            Job.Cadence cadence, Job.Channel channel) {}
 
     record JobResponse(Long id, String name, Priority priority, JobStatus status,
-                       int attempts, Long dependsOnId, Instant runAt, String lastResult, Instant lastAttemptAt) {}
+                       int attempts, Long dependsOnId, Instant runAt, String lastResult, Instant lastAttemptAt,
+                       Job.Cadence cadence, Job.Channel channel) {}
+
+    @GetMapping("/channels")
+    public List<Job.Channel> channels() {
+        return java.util.Arrays.stream(Job.Channel.values()).filter(c -> webhooks.enabled(c, owner())).toList();
+    }
+
+    @GetMapping("/{id}/runs")
+    public List<JobRepository.Run> runs(@PathVariable Long id) {
+        get(id);
+        return repository.history(id, owner());
+    }
 
     @PostMapping
     @Transactional
@@ -52,6 +65,11 @@ public class JobController {
         job.assignTo(owner());
         job.setName(name);
         job.setRunAt(request.runAt());
+        job.configure(request.cadence(), request.channel());
+        if (!webhooks.enabled(job.channel(), owner()) ||
+                (job.channel() != Job.Channel.WEBHOOK && request.url() != null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Delivery channel unavailable");
+        }
         if (request.url() != null && !webhooks.accepts(request.url())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expected an approved HTTPS URL");
         }
@@ -60,7 +78,8 @@ public class JobController {
             job.setPriority(request.priority());
         }
         if (request.dependsOnId() != null) {
-            if (repository.findByIdAndOwnerName(request.dependsOnId(), owner()).isEmpty()) {
+            if (repository.findByIdAndOwnerName(request.dependsOnId(), owner())
+                    .filter(parent -> parent.cadence() == Job.Cadence.ONCE).isEmpty()) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "dependsOnId does not exist");
             }
             job.setDependsOnId(request.dependsOnId());
@@ -101,6 +120,6 @@ public class JobController {
     private JobResponse toResponse(Job job) {
         return new JobResponse(job.getId(), job.getName(), job.getPriority(), job.getStatus(),
                 job.getAttempts(), job.getDependsOnId(), job.getRunAt(),
-                job.getLastResult(), job.getLastAttemptAt());
+                job.getLastResult(), job.getLastAttemptAt(), job.cadence(), job.channel());
     }
 }

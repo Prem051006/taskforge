@@ -42,6 +42,33 @@ class SchedulerTest {
     }
 
     @Test
+    void recurringDeliveryIsRecordedAndRescheduled() throws Exception {
+        api.perform(post("/jobs").contentType("application/json").content(
+                "{\"name\":\"reminder\",\"cadence\":\"DAILY\"}")).andExpect(status().isCreated());
+        Job job = service.claimNext("timer").orElseThrow();
+        service.finish(job.getId(), "timer", new WebhookClient.Result(true,"HTTP 204"));
+        Job next = jobs.findById(job.getId()).orElseThrow();
+        assertEquals(JobStatus.PENDING,next.getStatus());
+        assertNotEquals(job.deliveryKey(), next.deliveryKey());
+        assertTrue(service.claimNext("timer").isEmpty());
+        api.perform(get("/jobs/"+job.getId()+"/runs")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].success").value(true)).andExpect(jsonPath("$[0].finished").exists());
+    }
+
+    @Test
+    void monthEndKeepsOriginalDay() {
+        Job job = new Job();
+        job.setRunAt(Instant.parse("2027-01-31T12:00:00Z"));
+        job.configure(Job.Cadence.MONTHLY,null);
+        job.claim("timer");
+        job.complete(job.getRunAt());
+        assertEquals(Instant.parse("2027-02-28T12:00:00Z"),job.getRunAt());
+        job.claim("timer");
+        job.complete(job.getRunAt());
+        assertEquals(Instant.parse("2027-03-31T12:00:00Z"),job.getRunAt());
+    }
+
+    @Test
     void fullQueueRejectsNewWork() throws Exception {
         var batch = new java.util.ArrayList<Job>();
         for (int i = 0; i < 100; i++) {

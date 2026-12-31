@@ -1,9 +1,60 @@
 # TaskForge
 
+[Open the live preview](https://taskforge-y1kh.onrender.com) · [API guide](WEBHOOKS.md) · [Interview notes](INTERVIEW.md)
+
 Schedule HTTPS webhooks from a browser or a REST client. Each account has a
 private job queue. PostgreSQL handles job claiming with SKIP LOCKED.
 Workers poll every two seconds and retry up to three total attempts.
 Receivers should deduplicate deliveries using the idempotency key.
+
+![TaskForge dashboard with a weekly job and a completed webhook](docs/dashboard.png)
+
+## Architecture
+
+```mermaid
+flowchart LR
+    B[Browser] -->|Session + CSRF| S[Spring Security]
+    A[API client] -->|Bearer key| S
+    S --> C[Job controller]
+    C --> D[(PostgreSQL)]
+    W[Scheduled worker] -->|Claim and commit| D
+    W -->|HTTPS| R[Webhook / Telegram / Resend]
+    W -->|Record result| D
+    T[Recovery timer] -->|Expired claims| D
+```
+
+```mermaid
+erDiagram
+    TASKFORGE_ACCOUNTS ||--o{ JOBS : owns
+    JOBS ||--o{ JOB_RUNS : records
+    JOBS o|--o{ JOBS : prerequisite
+    TASKFORGE_ACCOUNTS {
+        bigint id PK
+        varchar username UK
+        varchar password_hash
+        varchar api_digest UK
+    }
+    JOBS {
+        bigint id PK
+        varchar owner_name
+        varchar status
+        varchar cadence
+        timestamptz run_at
+        bigint depends_on_id
+    }
+    JOB_RUNS {
+        bigint id PK
+        bigint job_id FK
+        boolean success
+        timestamptz finished_at
+        varchar result
+    }
+```
+
+Ownership and dependencies are application-level relationships. The database
+enforces the job history foreign key. The hosted service uses the isolated
+taskforge_app schema via SPRING_FLYWAY_DEFAULTSCHEMA, SPRING_FLYWAY_SCHEMAS
+and SPRING_DATASOURCE_HIKARI_SCHEMA. Preserve these settings on redeploy.
 
 ## Run locally
 

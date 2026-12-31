@@ -84,6 +84,18 @@ class DashboardIT {
             page.waitForSelector("text=Delivery check");
             assertEquals("POST taskforge-1 {\"jobId\":1}", receiver.deliveries.poll(15, TimeUnit.SECONDS));
             page.waitForSelector("text=HTTP 204");
+            page.click("#create");
+            page.fill("#name", "Weekly report");
+            page.selectOption("#cadence","WEEKLY");
+            page.fill("#runAt","2035-05-20T12:00");
+            page.click("#save");
+            page.waitForSelector("text=↻ weekly");
+            page.screenshot(new Page.ScreenshotOptions().setPath(java.nio.file.Path.of("target/dashboard.png")));
+            page.setViewportSize(390,844);
+            page.click("text=History");
+            page.waitForSelector("text=1 successful out of 1 recent attempts");
+            page.click("#hideRuns");
+            page.setViewportSize(1280,800);
             page.onDialog(dialog -> dialog.accept());
             page.click("#manage");
             page.click("#generate");

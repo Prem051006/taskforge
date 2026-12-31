@@ -57,6 +57,52 @@ public class Job {
     // Null keeps existing jobs eligible immediately.
     private Instant runAt;
 
+    enum Cadence { ONCE, DAILY, WEEKLY, MONTHLY }
+    enum Channel { WEBHOOK, TELEGRAM, EMAIL }
+    @Enumerated(EnumType.STRING)
+    private Cadence cadence = Cadence.ONCE;
+    @Enumerated(EnumType.STRING)
+    private Channel channel = Channel.WEBHOOK;
+    private Instant anchorAt;
+
+    Cadence cadence() { return cadence; }
+    Channel channel() { return channel; }
+    String owner() { return ownerName; }
+
+    void configure(Cadence repeat, Channel delivery) {
+        if (delivery != null) channel = delivery;
+        if (repeat != null && repeat != Cadence.ONCE) {
+            cadence = repeat;
+            anchorAt = runAt == null ? Instant.now() : runAt;
+            runAt = anchorAt;
+        }
+    }
+
+    String deliveryKey() {
+        return "taskforge-" + id + (cadence == Cadence.ONCE ? "" : "-" + runAt.getEpochSecond());
+    }
+
+    // Anchor calendar months to the original date, including after short months.
+    void complete(Instant now) {
+        moveTo(JobStatus.SUCCEEDED);
+        if (cadence == Cadence.ONCE) return;
+        var start = anchorAt.atZone(java.time.ZoneOffset.UTC);
+        var unit = switch (cadence) {
+            case MONTHLY -> java.time.temporal.ChronoUnit.MONTHS;
+            case WEEKLY -> java.time.temporal.ChronoUnit.WEEKS;
+            default -> java.time.temporal.ChronoUnit.DAYS;
+        };
+        Instant cutoff = now.isAfter(runAt) ? now : runAt;
+        long n = unit.between(start, cutoff.atZone(java.time.ZoneOffset.UTC));
+        do {
+            runAt = start.plus(++n, unit).toInstant();
+        } while (!runAt.isAfter(cutoff));
+        attempts = 0;
+        startedAt = null;
+        workerId = null;
+        status = JobStatus.PENDING;
+    }
+
     @Column(length = 2048)
     private String url;
     private String lastResult;

@@ -77,3 +77,57 @@ minute and on restart, and are local to each server. Account for proxy
 addresses and multiple replicas before public deployment.
 On HTTP 429, wait for Retry-After if present. For a full queue, wait for
 completion or cancel pending work before submitting again.
+
+## API reference
+
+Use the bearer header above for every route below.
+
+| Method | Route | Result |
+| --- | --- | --- |
+| POST | /api/jobs | 201 with the new job |
+| GET | /api/jobs | Latest 50 owned jobs, newest first |
+| GET | /api/jobs/{id} | One owned job |
+| GET | /api/jobs/{id}/runs | Latest 50 recorded attempts, newest first |
+| GET | /api/jobs/channels | Available delivery channels |
+| POST | /api/jobs/{id}/cancel | Cancels a pending job, including future repeats |
+
+```json
+{
+  "name": "Weekly report",
+  "priority": "HIGH",
+  "runAt": "2030-01-15T09:00:00+05:30",
+  "cadence": "WEEKLY",
+  "channel": "WEBHOOK",
+  "url": "https://hooks.example.com/events"
+}
+```
+
+Only name is required (1–255 characters). Priority defaults to NORMAL and
+also accepts LOW and HIGH. Omit runAt to start immediately. Optional
+dependsOnId must identify your own one-time job. A failed or cancelled
+prerequisite leaves the dependent job pending until you cancel it.
+
+Cadence defaults to ONCE. DAILY, WEEKLY and MONTHLY advance from the UTC
+anchor after success, skipping missed intervals. A January 31 schedule
+uses the last day of February and returns to March 31. The job ID stays
+the same. Recurring delivery keys append the scheduled Unix second.
+Three failures stop the series. History starts with migration V2.
+
+Invalid input returns 400, missing or invalid keys 401, inaccessible
+jobs 404, non-pending cancellation 409 and quota exhaustion 429.
+
+## Owner notifications
+
+Register and verify control of the intended dashboard username before
+setting NOTIFY_OWNER to that exact username in Render. Store all provider
+credentials in Render environment settings only. Never include them in a
+job URL. A configured account's API key can trigger its notifications.
+
+* TELEGRAM needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID. Start a chat
+  with your bot first. Telegram may deliver duplicates after timeouts.
+* EMAIL needs RESEND_API_KEY, NOTIFY_FROM (verified sender) and NOTIFY_TO.
+  Resend receives the delivery key for retries.
+
+Set channel to TELEGRAM or EMAIL and omit url. The job name is the message.
+The recipient is fixed by the operator. Provider HTTP success indicates
+acceptance, not that someone read the notification. Use non-sensitive names.

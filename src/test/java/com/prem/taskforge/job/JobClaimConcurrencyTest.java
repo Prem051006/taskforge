@@ -34,8 +34,8 @@ class JobClaimConcurrencyTest {
 
     @Test
     void noJobIsClaimedTwice() throws Exception {
-        int jobCount = 20;
-        int workerCount = 5;
+        int jobCount = 100;
+        int workerCount = 8;
 
         for (int i = 0; i < jobCount; i++) {
             Job job = new Job();

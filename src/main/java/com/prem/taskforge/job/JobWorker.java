@@ -32,7 +32,7 @@ public class JobWorker {
         }
         Job job = claimed.get();
         // Keep legacy jobs as explicit no-ops. Never hold a DB lock during HTTP.
-        WebhookClient.Result result = job.getUrl() == null
+        WebhookClient.Result result = job.channel() == Job.Channel.WEBHOOK && job.getUrl() == null
                 ? new WebhookClient.Result(true, "No webhook configured")
                 : webhooks.send(job);
         service.finish(job.getId(), workerId, result);

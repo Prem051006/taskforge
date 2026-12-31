@@ -4,6 +4,21 @@
 #authError{color:#ad3452}
 #logout{background:transparent;color:white;font-size:13px}
 #switch{margin-top:10px}
+td:nth-child(5) button{border:0;color:#4243c0;padding:4px 0;background:transparent}
+@media(max-width:700px){
+  nav,.title{flex-wrap:wrap;height:auto;padding:10px 0}
+  #mode{max-width:44%;overflow-wrap:anywhere}
+  table,tbody,tr,td{display:block;white-space:normal}
+  thead{display:none}
+  tr{padding:12px;border-top:1px solid #d9dfea}
+  td{padding:5px;border:0}
+  td:nth-child(3)::before{content:"Priority · "}
+  td:nth-child(4)::before{content:"Schedule · "}
+  td:nth-child(5)::before{content:"Last result · "}
+  td:nth-child(6)::before{content:"Failures · "}
+  .pair{flex-wrap:wrap}
+  .pair label{min-width:115px}
+}
 body{margin:0;background:#f4f6fa;color:#18253c;font:14px "Segoe UI",sans-serif}
 header{background:#101e35;color:white}
 nav,main{width:min(1200px,93%);margin:auto}

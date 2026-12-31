@@ -55,9 +55,14 @@ function render() {
     tint(add(cell(''),'em','●  '+states[j.status][0]),j.status);
     const priority = cell(j.priority[0]+j.priority.slice(1).toLowerCase());
     if (j.priority === 'HIGH') priority.style.color = '#ba3851';
-    cell(j.runAt ? date(j.runAt) : 'Immediate');
+    const schedule = cell(j.runAt ? date(j.runAt) : 'Immediate');
+    if (j.cadence && j.cadence !== 'ONCE') add(schedule,'span','↻ '+j.cadence.toLowerCase());
+    if (j.channel && j.channel !== 'WEBHOOK') add(schedule,'span',j.channel);
     const result = cell(j.lastResult || '—');
-    if (j.lastAttemptAt) add(result,'span',date(j.lastAttemptAt));
+    if (j.lastAttemptAt) {
+      add(result,'span',date(j.lastAttemptAt));
+      add(result,'button','History').onclick = () => showRuns(j);
+    }
     cell(j.attempts);
     if (j.status === 'PENDING') {
       add(cell(''),'button','Cancel').onclick = async () => {
@@ -72,7 +77,30 @@ function render() {
     } else cell('—');
   }
   if (!matches.length) add($('rows').insertRow(),'td',jobs.length ? 'No matching jobs.' : 'No jobs yet. Create your first job above.').colSpan = 7;
-  $('summary').textContent = 'Showing '+matches.length+' of '+jobs.length+' jobs · Latest 50 · Local time';
+  const done = jobs.filter(j=>['FAILED','SUCCEEDED'].includes(j.status));
+  const percent = done.length ? Math.round(done.filter(j=>j.status==='SUCCEEDED').length*100/done.length)+'% of finished jobs succeeded' : 'No finished jobs';
+  $('summary').textContent = 'Showing '+matches.length+' of '+jobs.length+' jobs · Latest 50 · Local time · '+percent;
+}
+$('hideRuns').onclick = () => $('historyPanel').close();
+async function showRuns(job) {
+  $('runTitle').textContent = 'Job #'+job.id+' · Run history';
+  $('entries').replaceChildren();
+  $('rate').textContent = 'Loading…';
+  $('historyPanel').showModal();
+  try {
+    let runs;
+    if (demo) runs = [{finished:job.lastAttemptAt,result:job.lastResult,success:job.status==='SUCCEEDED'}];
+    else {
+      const response = await request('/jobs/'+job.id+'/runs');
+      if (!response.ok) throw Error();
+      runs = await response.json();
+    }
+    $('rate').textContent = runs.length ? runs.filter(r=>r.success).length+' successful out of '+runs.length+' recent attempts' : 'No recorded attempts yet.';
+    for (const run of runs) {
+      const item = add($('entries'),'p',date(run.finished)+' · ');
+      tint(add(item,'em',run.result),run.success?'SUCCEEDED':'FAILED');
+    }
+  } catch { $('rate').textContent = 'History unavailable. Try again shortly.'; }
 }
 async function refresh() {
   const refreshId = ++version;
@@ -97,12 +125,19 @@ $('search').oninput = filter.onchange = render;
 $('create').onclick = () => { $('error').textContent = ''; editor.showModal(); };
 $('close').onclick = () => editor.close();
 $('hint').textContent = demo ? 'Preview only. No requests will be sent.' : 'Use an approved HTTPS host. Without a URL this is a test job.';
+const defaultHint = $('hint').textContent;
+$('channel').onchange = () => {
+  const notification = $('channel').value !== 'WEBHOOK';
+  $('destination').hidden = $('url').disabled = notification;
+  $('hint').textContent = notification ? 'The job name is sent as a message to your configured recipient.' : defaultHint;
+};
 $('form').onsubmit = async event => {
   event.preventDefault();
   const payload = {
     name:$('name').value.trim(), priority:$('priority').value,
     runAt:$('runAt').value ? new Date($('runAt').value).toISOString() : null,
-    dependsOnId:Number($('dependsOnId').value) || null, url:$('url').value.trim() || null
+    cadence:$('cadence').value, channel:$('channel').value,
+    dependsOnId:Number($('dependsOnId').value) || null, url:$('url').disabled ? null : $('url').value.trim() || null
   };
   $('save').disabled = true;
   try {
@@ -120,6 +155,7 @@ $('form').onsubmit = async event => {
       if (!res.ok) throw Error();
     }
     $('form').reset();
+    $('channel').onchange();
     editor.close();
     filter.value = $('search').value = '';
     render();
@@ -189,7 +225,12 @@ if (demo) {
     $('access').hidden = !!account;
     $('manage').hidden = $('logout').hidden = main.hidden = !account;
     $('mode').textContent = account || 'Signed out';
-    if (account) poll();
+    if (account) {
+      poll();
+      request('/jobs/channels').then(r=>r.json()).then(channels=>{
+        for (const channel of channels) if (channel !== 'WEBHOOK') $('channel').add(new Option(channel,channel));
+      }).catch(()=>{ $('notice').textContent='Notification settings unavailable.'; });
+    }
   }).catch(() => { $('mode').textContent = 'Connection failed · Reload to retry'; });
 }
 

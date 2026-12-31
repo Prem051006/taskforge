@@ -17,6 +17,34 @@ class WebhookTest {
     @Autowired JobClaimService service;
 
     @Test
+    void notificationProvidersUseFixedDestinations() {
+        List<Request> sent = new ArrayList<>();
+        WebhookClient client = new WebhookClient("") {
+            @Override Response execute(Request request) {
+                sent.add(request);
+                return new Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                        .code(200).message("test").body(ResponseBody.create("",MediaType.get("text/plain"))).build();
+            }
+        };
+        client.notifyOwner = "alice";
+        client.bot = "123:example";
+        client.chat = "12345";
+        client.emailKey = "example";
+        client.from = "sender@example.com";
+        client.to = "recipient@example.com";
+        Job job = new Job();
+        job.setName("Daily reminder");
+        job.configure(null,Job.Channel.TELEGRAM);
+        assertFalse(client.send(job).success());
+        job.assignTo("alice");
+        assertTrue(client.send(job).success());
+        job.configure(null,Job.Channel.EMAIL);
+        assertTrue(client.send(job).success());
+        assertEquals("api.telegram.org", sent.get(0).url().host());
+        assertEquals("api.resend.com", sent.get(1).url().host());
+    }
+
+    @Test
     void restrictsDestinations() throws Exception {
         WebhookClient client = new WebhookClient("hooks.example.com");
         assertTrue(client.accepts("https://hooks.example.com/events"));
@@ -49,7 +77,7 @@ class WebhookTest {
         };
         JobController controller = new JobController(jobs, client);
         Long id = controller.create(new JobController.CreateJobRequest(
-                "demo", null, null, null, "https://hooks.example.com/events")).id();
+                "demo", null, null, null, "https://hooks.example.com/events", null, null)).id();
         JobWorker worker = new JobWorker(service, client);
         worker.poll();
         assertEquals("Delivery timed out", controller.get(id).lastResult());

@@ -10,6 +10,22 @@ import org.springframework.data.repository.query.Param;
 
 // Spring writes the save and find code for us
 public interface JobRepository extends JpaRepository<Job, Long> {
+    interface Run {
+        Instant getFinished();
+        boolean getSuccess();
+        String getResult();
+    }
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value = "insert into job_runs(job_id,success,result) values (:id,:ok,:message)", nativeQuery = true)
+    void recordRun(Long id, boolean ok, String message);
+
+    @Query(value = """
+            select r.finished_at as finished, r.success, r.result from job_runs r
+            join jobs j on j.id = r.job_id where j.owner_name = :owner and j.id = :id
+            order by r.id desc limit 50
+            """, nativeQuery = true)
+    List<Run> history(Long id, String owner);
     // Serialize concurrent submissions for the same account until commit.
     @Query(value = "select 1 from pg_advisory_xact_lock(hashtext(:owner))", nativeQuery = true)
     int lockQuota(@Param("owner") String owner);
