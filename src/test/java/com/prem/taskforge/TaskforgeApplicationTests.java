@@ -1,9 +1,8 @@
 package com.prem.taskforge;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
+@PostgresTest
 class TaskforgeApplicationTests {
 
 	@Test

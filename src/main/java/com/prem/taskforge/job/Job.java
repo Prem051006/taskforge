@@ -19,6 +19,13 @@ public class Job {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Existing jobs remain unassigned and invisible to all dashboard users.
+    private String ownerName;
+
+    void assignTo(String username) {
+        ownerName = username;
+    }
+
     @Column(nullable = false)
     private String name;
 
@@ -30,19 +37,48 @@ public class Job {
     @Column(nullable = false)
     private Priority priority = Priority.NORMAL;
 
-    // who claimed this job, and when
+    // How many times this job has failed
+    @Column(nullable = false, columnDefinition = "integer default 0")
+    private int attempts = 0;
+
+    // Optional: this job waits until that job has SUCCEEDED
+    @Column
+    private Long dependsOnId;
+
+    private static final int MAX_ATTEMPTS = 3;
+
+    // Who claimed this job, and when
     @Column
     private String workerId;
 
     @Column
     private Instant startedAt;
 
-    // retry tracking
-    @Column(nullable = false, columnDefinition = "integer not null default 0")
-    private int retryCount = 0;
+    // Null keeps existing jobs eligible immediately.
+    private Instant runAt;
 
-    @Column(nullable = false, columnDefinition = "integer not null default 3")
-    private int maxRetries = 3;
+    @Column(length = 2048)
+    private String url;
+    private String lastResult;
+    private Instant lastAttemptAt;
+
+    public String getUrl() { return url; }
+    public void setUrl(String url) { this.url = url; }
+    public String getLastResult() { return lastResult; }
+    public Instant getLastAttemptAt() { return lastAttemptAt; }
+
+    void recordResult(String result) {
+        lastResult = result;
+        lastAttemptAt = Instant.now();
+    }
+
+    public Instant getRunAt() {
+        return runAt;
+    }
+
+    public void setRunAt(Instant runAt) {
+        this.runAt = runAt;
+    }
 
     public Long getId() {
         return id;
@@ -68,6 +104,18 @@ public class Job {
         this.priority = priority;
     }
 
+    public int getAttempts() {
+        return attempts;
+    }
+
+    public Long getDependsOnId() {
+        return dependsOnId;
+    }
+
+    public void setDependsOnId(Long dependsOnId) {
+        this.dependsOnId = dependsOnId;
+    }
+
     public String getWorkerId() {
         return workerId;
     }
@@ -76,21 +124,24 @@ public class Job {
         return startedAt;
     }
 
-    public int getRetryCount() {
-        return retryCount;
-    }
-
-    public int getMaxRetries() {
-        return maxRetries;
-    }
-
     public boolean canMoveTo(JobStatus next) {
         return switch (status) {
             case PENDING -> next == JobStatus.RUNNING || next == JobStatus.CANCELLED;
             case RUNNING -> next == JobStatus.SUCCEEDED || next == JobStatus.FAILED;
-            case FAILED -> next == JobStatus.PENDING;
+            case FAILED -> attempts < MAX_ATTEMPTS && next == JobStatus.PENDING;
             case SUCCEEDED, CANCELLED -> false;
         };
+    }
+
+    // Count the failure; go back to the queue if attempts are left
+    public void fail() {
+        moveTo(JobStatus.FAILED);
+        attempts++;
+        if (attempts < MAX_ATTEMPTS) {
+            moveTo(JobStatus.PENDING);
+            workerId = null;
+            startedAt = null;
+        }
     }
 
     public void claim(String workerId) {
@@ -99,41 +150,10 @@ public class Job {
         this.startedAt = Instant.now();
     }
 
-    // Called when a RUNNING job fails. Returns true if it will be retried.
-    public boolean recordFailure() {
-        moveTo(JobStatus.FAILED);
-        retryCount++;
-        if (retryCount <= maxRetries) {
-            moveTo(JobStatus.PENDING); // allowed: FAILED -> PENDING
-            workerId = null;
-            startedAt = null;
-            return true;
-        }
-        return false; // out of retries, stays FAILED
-    }
-
     public void moveTo(JobStatus next) {
         if (!canMoveTo(next)) {
             throw new IllegalStateException("Cannot move from " + status + " to " + next);
         }
         status = next;
-    }
-        private static final int MAX_ATTEMPTS = 3;
-
-    @Column(nullable = false, columnDefinition = "integer default 0")
-    private int attempts = 0;
-
-    public int getAttempts() {
-        return attempts;
-    }
-
-    public void fail() {
-        moveTo(JobStatus.FAILED);
-        attempts++;
-        if (attempts < MAX_ATTEMPTS) {
-            moveTo(JobStatus.PENDING); // back in the queue
-            workerId = null;
-            startedAt = null;
-        }
     }
 }

@@ -1,5 +1,8 @@
 package com.prem.taskforge.job;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
@@ -25,17 +28,43 @@ public class JobClaimService {
     }
 
     @Transactional
-    public void markSucceeded(Long jobId) {
-        Job job = repository.findById(jobId).orElseThrow();
-        job.moveTo(JobStatus.SUCCEEDED);
-        repository.save(job);
+    public void markSucceeded(Long jobId, String workerId) {
+        Job job = repository.findByIdForUpdate(jobId).orElseThrow();
+        if (ownedBy(job, workerId)) {
+            job.moveTo(JobStatus.SUCCEEDED);
+        }
     }
 
     @Transactional
-    public boolean markFailed(Long jobId) {
-        Job job = repository.findById(jobId).orElseThrow();
-        boolean willRetry = job.recordFailure();
-        repository.save(job);
-        return willRetry;
+    public void markFailed(Long jobId, String workerId) {
+        Job job = repository.findByIdForUpdate(jobId).orElseThrow();
+        if (ownedBy(job, workerId)) {
+            job.fail();
+        }
+    }
+
+    // Crash recovery: treat a stuck job as a failed attempt
+    @Transactional
+    public int recoverStuck(Duration timeout) {
+        List<Job> stuck = repository.findStuck(Instant.now().minus(timeout));
+        stuck.forEach(job -> {
+            job.recordResult("Worker timed out");
+            job.fail();
+        });
+        return stuck.size();
+    }
+
+    @Transactional
+    public void finish(Long id, String workerId, WebhookClient.Result result) {
+        Job job = repository.findByIdForUpdate(id).orElseThrow();
+        if (!ownedBy(job, workerId)) return;
+        job.recordResult(result.message());
+        if (result.success()) job.moveTo(JobStatus.SUCCEEDED);
+        else job.fail();
+    }
+
+    // A slow worker must not change a job that was taken away from it
+    private boolean ownedBy(Job job, String workerId) {
+        return job.getStatus() == JobStatus.RUNNING && workerId.equals(job.getWorkerId());
     }
 }

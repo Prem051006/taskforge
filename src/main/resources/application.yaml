@@ -5,7 +5,16 @@ spring:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+  flyway:
+    baseline-version: "0"
+    clean-disabled: true
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     open-in-view: false
+
+server:
+  port: ${PORT:8080}
+management:
+  endpoints.web.exposure.include: health
+  endpoint.health.show-details: never

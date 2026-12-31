@@ -9,7 +9,6 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -17,11 +16,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.TestPropertySource;
+import com.prem.taskforge.PostgresTest;
 
-@TestPropertySource(properties = "taskforge.worker.enabled=false")
-@SpringBootTest
+@PostgresTest
 class JobClaimConcurrencyTest {
 
     @Autowired
@@ -49,7 +46,7 @@ class JobClaimConcurrencyTest {
         Queue<Long> claimedIds = new ConcurrentLinkedQueue<>();
         CountDownLatch startSignal = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(workerCount);
-        List<Future<?>> futures = new ArrayList<>();
+        List<java.util.concurrent.Future<?>> futures = new ArrayList<>();
 
         for (int w = 0; w < workerCount; w++) {
             String workerId = "worker-" + w;
@@ -67,7 +64,7 @@ class JobClaimConcurrencyTest {
         }
 
         startSignal.countDown(); // all workers start at the same moment
-        for (Future<?> f : futures) {
+        for (java.util.concurrent.Future<?> f : futures) {
             f.get(60, TimeUnit.SECONDS);
         }
         pool.shutdown();

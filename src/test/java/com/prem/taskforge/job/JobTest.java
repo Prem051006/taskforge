@@ -32,4 +32,17 @@ class JobTest {
                 () -> job.moveTo(JobStatus.SUCCEEDED));
         org.junit.jupiter.api.Assertions.assertEquals(JobStatus.PENDING, job.getStatus());
     }
+
+    @Test
+    void failedJobIsRetriedOnlyThreeTimes() {
+        Job job = new Job();
+        for (int i = 0; i < 2; i++) {
+            job.claim("w");
+            job.fail();
+            org.junit.jupiter.api.Assertions.assertEquals(JobStatus.PENDING, job.getStatus());
+        }
+        job.claim("w");
+        job.fail();
+        org.junit.jupiter.api.Assertions.assertEquals(JobStatus.FAILED, job.getStatus());
+    }
 }

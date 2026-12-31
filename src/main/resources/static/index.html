@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaskForge • Job dashboard</title>
+<link rel="stylesheet" href="dashboard.css">
+<header><nav>
+<svg width="34" height="34" viewBox="0 0 32 32" fill="#5ce3c1"><path d="M2 5h29l-4 6H16L6 28H0l10-17H2zM18 14h10l-4 6H14z"/></svg>
+<strong>TaskForge</strong><span id="mode">Connecting</span>
+<button id="logout" hidden>Sign out</button></nav></header>
+<article id="access" hidden>
+<form id="credentials" method="post">
+<h2 id="authTitle">Sign in to TaskForge</h2>
+<p>Manage your private job queue.</p>
+<label>Username<input name="username" autocomplete="username" required pattern="[a-z0-9_]{3,32}" title="3–32 lowercase letters, digits or underscores"></label>
+<label>Password<input name="password" type="password" autocomplete="current-password" required minlength="12"></label>
+<p id="rules" hidden>Use 3–32 lowercase letters, digits or underscores for your username. Passwords must contain at least 12 characters and fit within 72 UTF-8 bytes.</p>
+<p id="authError" role="alert"></p>
+<button class="primary" id="enter">Sign in</button>
+<button type="button" id="switch">Create account</button>
+</form></article>
+<main hidden>
+<dialog id="keys" aria-labelledby="keyTitle">
+<div class="tools"><h2 id="keyTitle">API key</h2><button id="dismiss" aria-label="Close">✕</button></div>
+<p>One key per account. Anyone with it can read, create and cancel your jobs. Save it in a password manager before closing.</p>
+<input hidden readonly id="secret" aria-label="New API key" style="width:100%">
+<p id="keyStatus" role="status"></p>
+<button id="generate" class="primary">Generate key</button>
+<button id="revoke">Revoke key</button>
+</dialog>
+<div class="title"><div><small>WORKSPACE / OVERVIEW</small><h1>Job dashboard</h1></div>
+<div><button hidden id="manage">API key</button>
+<button class="primary" id="create">＋ New job</button></div></div>
+<p id="notice" role="status"></p>
+<section id="stats" aria-label="Filter by status"></section>
+<article>
+<div class="tools"><h2>Job queue</h2><input id="search" type="search" aria-label="Search jobs" placeholder="Search name or ID">
+<select id="filter" aria-label="Job status"><option value="">All statuses</option></select></div>
+<div class="scroll"><table><thead><tr><th>Job name</th><th>Status</th><th>Priority</th><th>Scheduled for</th><th>Last result</th><th>Failures</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table></div>
+<footer id="summary"></footer></article>
+</main>
+<dialog id="editor" aria-labelledby="heading">
+<form id="form"><div class="tools"><h2 id="heading">New job</h2><button type="button" id="close" aria-label="Close">✕</button></div>
+<p id="hint"></p>
+<label>Job name<input id="name" required maxlength="255" placeholder="Daily sales report"></label>
+<label>Webhook URL (optional)<input id="url" type="url" maxlength="2048" placeholder="https://approved-host/events"></label>
+<label>Run at (local time)<input id="runAt" type="datetime-local"></label>
+<p>Leave blank to run immediately.</p>
+<div class="pair"><label>Priority<select id="priority"><option>NORMAL</option><option>HIGH</option><option>LOW</option></select></label>
+<label>Depends on job ID<input id="dependsOnId" type="number" min="1" placeholder="Optional"></label></div>
+<p id="error" role="alert"></p><button class="primary" id="save">Create job</button></form>
+</dialog>
+<script src="dashboard.js"></script>
+</html>
