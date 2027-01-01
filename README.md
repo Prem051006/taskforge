@@ -11,6 +11,23 @@ Receivers should deduplicate deliveries using the idempotency key.
 
 ## Architecture
 
+### Ask Forge
+
+Choose **Ask Forge** on the dashboard. Try “What went wrong?”, “Show job #3”
+or “Remind me to study tomorrow at 6 am via Telegram”. Review the time,
+delivery and repeat settings before choosing **Create job**. Without a
+channel the draft starts in test mode. Dates use your browser's time zone.
+
+The assistant uses a small local text classifier (weighted word similarity)
+and explicit time rules. It reads the latest 50 loaded jobs and supports
+relative minutes, hours and days, today or tomorrow, and daily, weekly or
+monthly repeats. It cannot execute changes or answer general chat questions.
+No model key or external prompt service is required.
+
+Run its tests with `node --test src/test/js/assistant.test.cjs`.
+
+### Request flow
+
 ```mermaid
 flowchart LR
     B[Browser] -->|Session + CSRF| S[Spring Security]

@@ -84,6 +84,17 @@ class DashboardIT {
             page.waitForSelector("text=Delivery check");
             assertEquals("POST taskforge-1 {\"jobId\":1}", receiver.deliveries.poll(15, TimeUnit.SECONDS));
             page.waitForSelector("text=HTTP 204");
+            page.click("#ask");
+            page.fill("#prompt","Which jobs succeeded?");
+            page.click("#question button");
+            page.waitForSelector("#chat >> text=Delivery check");
+            page.fill("#prompt","Remind me to study CDS tomorrow at 6 am");
+            page.click("#question button");
+            page.click("text=Review draft");
+            assertEquals("study CDS",page.inputValue("#name"));
+            assertTrue(page.inputValue("#runAt").endsWith("T06:00"));
+            assertEquals(1,page.locator("#rows tr").count());
+            page.click("#close");
             page.click("#create");
             page.fill("#name", "Weekly report");
             page.selectOption("#cadence","WEEKLY");

@@ -29,7 +29,8 @@
 <button id="revoke">Revoke key</button>
 </dialog>
 <div class="title"><div><small>WORKSPACE / OVERVIEW</small><h1>Job dashboard</h1></div>
-<div><button hidden id="manage">API key</button>
+<div><button id="ask">✦ Ask Forge</button>
+<button hidden id="manage">API key</button>
 <button class="primary" id="create">＋ New job</button></div></div>
 <p id="notice" role="status"></p>
 <section id="stats" aria-label="Filter by status"></section>
@@ -58,5 +59,17 @@
 <label>Depends on job ID<input id="dependsOnId" type="number" min="1" placeholder="Optional"></label></div>
 <p id="error" role="alert"></p><button class="primary" id="save">Create job</button></form>
 </dialog>
+<dialog id="forge" aria-labelledby="forgeTitle">
+<div class="tools"><h2 id="forgeTitle">✦ Ask Forge</h2><button id="exitForge" aria-label="Close assistant">✕</button></div>
+<p>Private to this tab · Latest 50 jobs · Local time</p>
+<div id="chat" role="log" aria-label="Conversation"></div>
+<div id="prompts">
+<button>What's due today?</button><button>Which jobs failed?</button>
+<button>Remind me to study CDS tomorrow at 6 am</button>
+</div>
+<form id="question"><input id="prompt" required maxlength="400" autocomplete="off" aria-label="Ask Forge" placeholder="Ask about jobs or draft a reminder" autofocus>
+<button class="primary">Ask</button></form>
+</dialog>
 <script src="dashboard.js"></script>
+<script src="assistant.js"></script>
 </html>

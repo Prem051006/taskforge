@@ -34,7 +34,7 @@ class AccountController {
     @Bean
     SecurityFilterChain security(HttpSecurity http) throws Exception {
         return http.authorizeHttpRequests(auth -> auth
-                .requestMatchers("/", "/index.html", "/dashboard.js", "/dashboard.css",
+                .requestMatchers("/", "/index.html", "/dashboard.js", "/dashboard.css", "/assistant.js",
                         "/session", "/register", "/login", "/error", "/actuator/health").permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(new org.springframework.web.filter.OncePerRequestFilter() {

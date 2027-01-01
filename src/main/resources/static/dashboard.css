@@ -4,6 +4,16 @@
 #authError{color:#ad3452}
 #logout{background:transparent;color:white;font-size:13px}
 #switch{margin-top:10px}
+#ask,#forgeTitle{color:#4742c6}
+#forge{width:min(510px,96%);padding:22px}
+#chat{overflow:auto;max-height:45dvh;margin:18px 0}
+#chat div{width:fit-content;max-width:94%;background:#f1f4fa;padding:12px 15px;border-radius:15px 15px 15px 3px;margin:9px 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+#chat .mine{margin-left:auto;background:#4647ce;color:white;border-radius:15px 15px 3px}
+#chat button{display:block;margin-top:10px;color:#4546c6}
+#prompts,.title>div:last-child,#question{display:flex;flex-wrap:wrap;gap:7px}
+#prompts button{font-size:12px;padding:8px;color:#4546c6;border-radius:18px}
+#question{margin-top:14px}
+#prompt{flex:1}
 td:nth-child(5) button{border:0;color:#4243c0;padding:4px 0;background:transparent}
 @media(max-width:700px){
   nav,.title{flex-wrap:wrap;height:auto;padding:10px 0}
